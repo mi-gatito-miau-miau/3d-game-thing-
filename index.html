@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>3D Adventure Game</title>
+<style>
+  body { margin: 0; overflow: hidden; background: black; }
+  #ui {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    color: white;
+    font-family: monospace;
+    background: rgba(0,0,0,0.5);
+    padding: 10px;
+  }
+</style>
+</head>
+<body>
+
+<div id="ui">
+  ❤️ Health: <span id="hp">100</span><br>
+  🗺️ Level: <span id="level">1</span>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+
+<script>
+/* ================== BASIC SETUP ================== */
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+
+const camera = new THREE.PerspectiveCamera(
+  75, window.innerWidth / window.innerHeight, 0.1, 1000
+);
+
+const renderer = new THREE.WebGLRenderer();
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+/* ================== LIGHT ================== */
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+const sun = new THREE.DirectionalLight(0xffffff, 0.8);
+sun.position.set(50, 100, 50);
+scene.add(sun);
+
+/* ================== PLAYER ================== */
+
+const player = new THREE.Mesh(
+  new THREE.BoxGeometry(1, 2, 1),
+  new THREE.MeshStandardMaterial({ color: 0x0077ff })
+);
+player.position.y = 1;
+scene.add(player);
+
+let health = 100;
+let level = 1;
+
+/* ================== FLOOR ================== */
+
+const floor = new THREE.Mesh(
+  new THREE.BoxGeometry(100, 1, 100),
+  new THREE.MeshStandardMaterial({ color: 0x228b22 })
+);
+scene.add(floor);
+
+/* ================== GOAL ================== */
+
+const goal = new THREE.Mesh(
+  new THREE.BoxGeometry(2, 2, 2),
+  new THREE.MeshStandardMaterial({ color: 0xffd700 })
+);
+scene.add(goal);
+
+/* ================== ENEMIES ================== */
+
+let enemies = [];
+
+function spawnEnemies() {
+  enemies.forEach(e => scene.remove(e));
+  enemies = [];
+
+  for (let i = 0; i < level + 2; i++) {
+    const enemy = new THREE.Mesh(
+      new THREE.BoxGeometry(1, 2, 1),
+      new THREE.MeshStandardMaterial({ color: 0xff0000 })
+    );
+    enemy.position.set(-10 + i * 4, 1, 10);
+    enemies.push(enemy);
+    scene.add(enemy);
+  }
+}
+
+/* ================== LEVEL LOAD ================== */
+
+function loadLevel() {
+  document.getElementById("level").textContent = level;
+  player.position.set(0, 1, 0);
+  goal.position.set(20, 1, 20);
+  spawnEnemies();
+}
+
+loadLevel();
+
+/* ================== INPUT ================== */
+
+const keys = {};
+window.addEventListener("keydown", e => keys[e.key.toLowerCase()] = true);
+window.addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
+
+/* ================== GAME LOOP ================== */
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  // Movement
+  if (keys["w"]) player.position.z -= 0.2;
+  if (keys["s"]) player.position.z += 0.2;
+  if (keys["a"]) player.position.x -= 0.2;
+  if (keys["d"]) player.position.x += 0.2;
+
+  // Camera follow
+  camera.position.set(
+    player.position.x,
+    player.position.y + 8,
+    player.position.z + 12
+  );
+  camera.lookAt(player.position);
+
+  // Enemy AI
+  enemies.forEach(enemy => {
+    enemy.position.x += Math.sign(player.position.x - enemy.position.x) * 0.05;
+    enemy.position.z += Math.sign(player.position.z - enemy.position.z) * 0.05;
+
+    if (enemy.position.distanceTo(player.position) < 1.2) {
+      health -= 0.3;
+      document.getElementById("hp").textContent = Math.max(0, health | 0);
+    }
+  });
+
+  // Lose
+  if (health <= 0) {
+    health = 100;
+    level = 1;
+    loadLevel();
+  }
+
+  // Win
+  if (player.position.distanceTo(goal.position) < 2) {
+    level++;
+    loadLevel();
+  }
+
+  renderer.render(scene, camera);
+}
+
+animate();
+
+/* ================== RESIZE ================== */
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+
+</body>
+</html>
